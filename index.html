@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>第二次模擬考成績填報</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #c7c7c7;
+            border-radius: 2px;
+        }
+        
+        /* Loading Spinner */
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin {
+            animation: spin 1s linear infinite;
+        }
+        
+        /* Fade In Animation */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+
+        /* Hide scrollbar for cleaner mobile look if needed */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 h-screen w-screen overflow-hidden flex flex-col">
+
+    <!-- 主內容區塊 (包含兩個視圖) -->
+    <main class="flex-1 overflow-hidden relative w-full max-w-lg mx-auto bg-white shadow-xl h-full pb-[70px]">
+        
+        <!-- VIEW 1: 成績填報 (預設顯示) -->
+        <div id="view-entry" class="h-full flex flex-col overflow-y-auto no-scrollbar transition-opacity duration-300">
+            <!-- 標題區 -->
+            <div class="bg-gradient-to-r from-teal-600 to-emerald-600 p-6 text-white flex-shrink-0">
+                <h1 class="text-2xl font-bold flex items-center gap-2">
+                    <i data-lucide="book-open" class="w-6 h-6"></i>
+                    第二次模擬考
+                </h1>
+                <p class="text-teal-100 mt-1 text-sm">成績填報系統</p>
+            </div>
+
+            <form id="scoreForm" class="p-5 flex-1 flex flex-col">
+                <!-- 學生基本資料 -->
+                <div class="mb-6">
+                    <h3 class="text-xs uppercase tracking-wider text-slate-500 font-bold mb-3 flex items-center gap-1">
+                        <i data-lucide="user" class="w-3 h-3"></i> 基本資料
+                    </h3>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="space-y-1">
+                            <label class="block text-xs font-medium text-slate-700">班級</label>
+                            <input required type="text" id="clazz" name="clazz" placeholder="901"
+                                class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-center">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block text-xs font-medium text-slate-700">座號</label>
+                            <input required type="number" id="num" name="num" placeholder="15"
+                                class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-center">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block text-xs font-medium text-slate-700">姓名</label>
+                            <input required type="text" id="name" name="name" placeholder="姓名"
+                                class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-center">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 科目等級輸入 -->
+                <div class="mb-6">
+                    <h3 class="text-xs uppercase tracking-wider text-slate-500 font-bold mb-3 flex items-center gap-1">
+                        <i data-lucide="hash" class="w-3 h-3"></i> 科目等級輸入
+                    </h3>
+                    <div class="grid grid-cols-2 gap-3" id="subject-inputs">
+                        <!-- JS 動態生成選項 -->
+                    </div>
+                </div>
+
+                <!-- 總分預覽 -->
+                <div class="mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2 text-slate-600 font-medium">
+                            <i data-lucide="calculator" class="w-5 h-5"></i>
+                            積分總和
+                        </div>
+                        <div class="text-3xl font-bold text-teal-600 flex items-end gap-1">
+                            <span id="display-total">0</span>
+                            <span class="text-xs text-slate-400 font-normal pb-1">/ 36</span>
+                        </div>
+                    </div>
+                    <input type="hidden" id="total" name="total" value="0">
+                </div>
+
+                <!-- 按鈕區 -->
+                <div class="mt-auto flex flex-col gap-3">
+                    <button type="submit" id="submitBtn"
+                        class="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-white font-bold shadow-lg shadow-indigo-200 transition-all bg-indigo-600 active:scale-[0.98]">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                        <span id="submitBtnText">AI 診斷並送出</span>
+                    </button>
+
+                    <button type="button" id="previewBtn"
+                        class="w-full flex items-center justify-center gap-2 py-3 px-6 rounded-xl border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 font-medium transition-colors">
+                        <i data-lucide="external-link" class="w-4 h-4"></i>
+                        預覽表單
+                    </button>
+                    
+                    <p id="statusMsg" class="text-xs text-center flex items-center justify-center gap-1 hidden h-4"></p>
+                </div>
+                
+                <!-- 底部墊高，避免被導覽列遮住 -->
+                <div class="h-6"></div>
+            </form>
+        </div>
+
+        <!-- VIEW 2: 成績診斷 (預設隱藏) -->
+        <div id="view-report" class="hidden h-full flex-col overflow-y-auto no-scrollbar bg-slate-50 transition-opacity duration-300">
+            <!-- 右側標題 -->
+            <div class="bg-gradient-to-r from-indigo-600 to-violet-600 p-6 text-white flex-shrink-0 shadow-md">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h2 class="text-2xl font-bold flex items-center gap-2">
+                            <i data-lucide="bar-chart-2" class="w-6 h-6"></i>
+                            診斷報告
+                        </h2>
+                        <p class="text-indigo-100 text-sm mt-1">最新分析結果</p>
+                    </div>
+                    <button id="clearBtn" class="bg-white/10 backdrop-blur-sm text-white px-3 py-1.5 rounded-lg text-xs flex items-center gap-1 hover:bg-white/20 transition-colors hidden">
+                       <i data-lucide="trash-2" class="w-3 h-3"></i> 清除
+                    </button>
+                </div>
+            </div>
+            
+            <div id="resultContainer" class="flex-1 p-5">
+                <!-- 預設空狀態 -->
+                <div id="emptyState" class="h-full flex flex-col items-center justify-center text-slate-400 space-y-4 min-h-[50vh]">
+                    <div class="w-24 h-24 bg-white rounded-full shadow-sm flex items-center justify-center">
+                        <i data-lucide="sparkles" class="w-10 h-10 text-indigo-200"></i>
+                    </div>
+                    <div class="text-center px-8">
+                        <p class="font-bold text-lg text-slate-600">尚無資料</p>
+                        <p class="text-sm mt-2 text-slate-400">請切換至「成績填報」頁面<br>輸入成績並送出</p>
+                        <button onclick="switchTab('entry')" class="mt-6 px-6 py-2 bg-indigo-600 text-white rounded-full text-sm font-medium shadow-md">
+                            前往填報
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 結果內容 -->
+                <div id="resultContent" class="space-y-4 hidden animate-fade-in pb-6">
+                    <!-- JS 填入 -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 底部導覽列 (Bottom Navigation) -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around items-center h-[70px] z-50 max-w-lg mx-auto shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+        <button onclick="switchTab('entry')" id="nav-entry" class="flex-1 h-full flex flex-col items-center justify-center gap-1 text-teal-600 transition-colors">
+            <i data-lucide="edit-3" class="w-6 h-6"></i>
+            <span class="text-xs font-bold">成績填報</span>
+        </button>
+        <button onclick="switchTab('report')" id="nav-report" class="flex-1 h-full flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-indigo-500 transition-colors">
+            <i data-lucide="file-bar-chart-2" class="w-6 h-6"></i>
+            <span class="text-xs font-bold">成績診斷</span>
+        </button>
+    </nav>
+
+    <script>
+        // --- 設定區 ---
+        const API_KEY = "AIzaSyDTZHRJo0oM53PeEhF6ONq8FwYAOTua9bU"; 
+        const FORM_ACTION_URL = "https://docs.google.com/forms/u/0/d/e/1FAIpQLScvIYkg9RPmDMpxNvhi4EDE5xIjJet9U2fkWsTtWfK4eGBB-g/formResponse";
+        
+        const FIELD_IDS = {
+            clazz: "entry.2000056087",
+            num: "entry.2090491427",
+            name: "entry.710465991",
+            chinese: "entry.1142000271",
+            english: "entry.1101211470",
+            math: "entry.427829562",
+            nature: "entry.1095889072",
+            social: "entry.1887246644",
+            writing: "entry.1415206001",
+            total: "entry.1680486614"
+        };
+
+        const ACADEMIC_SCORES = [
+            { label: 'A++', score: 7 }, { label: 'A+', score: 6 }, { label: 'A', score: 5 },
+            { label: 'B++', score: 4 }, { label: 'B+', score: 3 }, { label: 'B', score: 2 },
+            { label: 'C', score: 1 }, { label: '未應試', score: 0 }
+        ];
+
+        const WRITING_SCORES = [
+            { label: '六級分', score: 1 }, { label: '五級分', score: 0.8 }, { label: '四級分', score: 0.6 },
+            { label: '三級分', score: 0.4 }, { label: '二級分', score: 0.2 }, { label: '一級分', score: 0.1 },
+            { label: '零級分', score: 0 }
+        ];
+
+        const SUBJECTS = [
+            { label: '國文', name: 'chinese', color: 'border-red-200 focus:ring-red-500 bg-red-50 text-red-700', type: 'academic' },
+            { label: '英文', name: 'english', color: 'border-blue-200 focus:ring-blue-500 bg-blue-50 text-blue-700', type: 'academic' },
+            { label: '數學', name: 'math', color: 'border-green-200 focus:ring-green-500 bg-green-50 text-green-700', type: 'academic' },
+            { label: '自然', name: 'nature', color: 'border-yellow-200 focus:ring-yellow-500 bg-yellow-50 text-yellow-700', type: 'academic' },
+            { label: '社會', name: 'social', color: 'border-purple-200 focus:ring-purple-500 bg-purple-50 text-purple-700', type: 'academic' },
+            { label: '作文', name: 'writing', color: 'border-pink-200 focus:ring-pink-500 bg-pink-50 text-pink-700', type: 'writing' },
+        ];
+
+        // --- 初始化 ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            initForm();
+        });
+
+        // --- Tab 切換邏輯 ---
+        function switchTab(tab) {
+            const entryView = document.getElementById('view-entry');
+            const reportView = document.getElementById('view-report');
+            const navEntry = document.getElementById('nav-entry');
+            const navReport = document.getElementById('nav-report');
+
+            if (tab === 'entry') {
+                entryView.classList.remove('hidden');
+                reportView.classList.add('hidden');
+                
+                navEntry.classList.add('text-teal-600');
+                navEntry.classList.remove('text-slate-400');
+                
+                navReport.classList.add('text-slate-400');
+                navReport.classList.remove('text-indigo-600');
+            } else {
+                entryView.classList.add('hidden');
+                reportView.classList.remove('hidden');
+                
+                navEntry.classList.add('text-slate-400');
+                navEntry.classList.remove('text-teal-600');
+                
+                navReport.classList.add('text-indigo-600');
+                navReport.classList.remove('text-slate-400');
+            }
+        }
+
+        // --- 表單邏輯 ---
+        function initForm() {
+            const container = document.getElementById('subject-inputs');
+            
+            SUBJECTS.forEach(field => {
+                const isWriting = field.type === 'writing';
+                const options = isWriting ? WRITING_SCORES : ACADEMIC_SCORES;
+                
+                const html = `
+                    <div class="space-y-1">
+                        <label class="block text-xs font-bold text-slate-500 flex justify-between px-1">
+                            ${field.label}
+                            <span id="score-display-${field.name}" class="text-[10px] text-white bg-slate-400 px-1.5 rounded hidden"></span>
+                        </label>
+                        <div class="relative">
+                            <select required name="${field.name}" id="${field.name}" onchange="updateScore('${field.name}')"
+                                class="w-full px-3 py-2 text-sm rounded-lg border-2 ${field.color} focus:outline-none transition-all font-bold appearance-none cursor-pointer bg-white">
+                                <option value="" disabled selected>等級</option>
+                                ${options.map(opt => `<option value="${opt.score}">${opt.label}</option>`).join('')}
+                            </select>
+                            <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-slate-400">
+                                <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.insertAdjacentHTML('beforeend', html);
+            });
+            lucide.createIcons();
+        }
+
+        function updateScore(name) {
+            const select = document.getElementById(name);
+            const display = document.getElementById(`score-display-${name}`);
+            const val = select.value;
+            
+            if (val !== "") {
+                display.textContent = `${val}`;
+                display.classList.remove('hidden');
+            } else {
+                display.classList.add('hidden');
+            }
+            calculateTotal();
+        }
+
+        function calculateTotal() {
+            let sum = 0;
+            SUBJECTS.forEach(field => {
+                const el = document.getElementById(field.name);
+                if (el && el.value) {
+                    sum += parseFloat(el.value);
+                }
+            });
+            sum = parseFloat(sum.toFixed(1));
+            
+            document.getElementById('display-total').textContent = sum;
+            document.getElementById('total').value = sum;
+        }
+
+        function getLabelByScore(score, type = 'academic') {
+            if (score === '' || score === undefined) return '-';
+            const numScore = Number(score);
+            const list = type === 'writing' ? WRITING_SCORES : ACADEMIC_SCORES;
+            const found = list.find(item => item.score === numScore);
+            return found ? found.label : score;
+        }
+
+        // --- 樣式 Helper ---
+        function getGradeColorStyle(label, type) {
+            if (type === 'writing') return 'bg-purple-100 text-purple-700'; 
+            if (label.includes('A')) return 'bg-emerald-100 text-emerald-700'; 
+            if (label.includes('B')) return 'bg-amber-100 text-amber-700'; 
+            if (label.includes('C')) return 'bg-rose-100 text-rose-700'; 
+            return 'bg-slate-50 text-slate-700';
+        }
+
+        function getLabelColorStyle(label, type) {
+            if (type === 'writing') return 'bg-purple-200 text-purple-900'; 
+            if (label.includes('A')) return 'bg-emerald-200 text-emerald-900'; 
+            if (label.includes('B')) return 'bg-amber-200 text-amber-900'; 
+            if (label.includes('C')) return 'bg-rose-200 text-rose-900'; 
+            return 'bg-slate-200 text-slate-700';
+        }
+
+        // --- 送出與 AI ---
+        document.getElementById('scoreForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const btn = document.getElementById('submitBtn');
+            const statusMsg = document.getElementById('statusMsg');
+
+            // 讀取資料
+            const formData = {
+                clazz: document.getElementById('clazz').value,
+                num: document.getElementById('num').value,
+                name: document.getElementById('name').value,
+                total: document.getElementById('total').value,
+                chinese: document.getElementById('chinese').value,
+                english: document.getElementById('english').value,
+                math: document.getElementById('math').value,
+                nature: document.getElementById('nature').value,
+                social: document.getElementById('social').value,
+                writing: document.getElementById('writing').value,
+            };
+
+            // Loading
+            btn.disabled = true;
+            btn.classList.add('bg-indigo-400', 'scale-95');
+            const originalBtnContent = btn.innerHTML;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> <span>處理中...</span>`;
+            lucide.createIcons();
+
+            const labels = {};
+            SUBJECTS.forEach(s => {
+                labels[s.name] = getLabelByScore(formData[s.name], s.type);
+            });
+
+            const formBody = new URLSearchParams();
+            Object.keys(FIELD_IDS).forEach(key => {
+                formBody.append(FIELD_IDS[key], formData[key]);
+            });
+
+            const prompt = `
+                角色：你是一位溫暖、專業的台灣國中班導師。
+                任務：根據學生的第二次模擬考成績，給予一段約 100 字的具體建議與鼓勵。
+                學生資料：
+                - 姓名：${formData.name}
+                - 國文：${labels.chinese}
+                - 英文：${labels.english}
+                - 數學：${labels.math}
+                - 自然：${labels.nature}
+                - 社會：${labels.social}
+                - 作文：${labels.writing}
+                - 總積分：${formData.total}/36
+                撰寫要求：
+                1. 請使用繁體中文（台灣用語）。
+                2. 語氣要正向、具鼓勵性，但不要空泛。
+                3. 針對相對較弱的科目，給出具體可行的複習建議。
+                4. 若分數優異，給予維持與挑戰更高目標的建議。
+                5. 直接輸出建議內容，不要有標題。
+            `;
+
+            try {
+                const submitPromise = fetch(FORM_ACTION_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: formBody.toString()
+                });
+
+                let aiPromise;
+                if (API_KEY) {
+                    aiPromise = fetch(
+                        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${API_KEY}`,
+                        {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+                        }
+                    ).then(res => res.json());
+                } else {
+                    aiPromise = Promise.resolve({ mock: true });
+                }
+
+                const [_, aiResponse] = await Promise.all([submitPromise, aiPromise]);
+
+                let aiText = "AI 分析生成失敗。";
+                if (aiResponse && !aiResponse.mock && !aiResponse.error && aiResponse.candidates?.[0]?.content?.parts?.[0]?.text) {
+                    aiText = aiResponse.candidates[0].content.parts[0].text;
+                }
+
+                // 渲染結果並切換 Tab
+                renderResult(formData, labels, aiText);
+                switchTab('report');
+                
+                // 清空
+                document.getElementById('num').value = '';
+                document.getElementById('name').value = '';
+                document.getElementById('total').value = '0';
+                document.getElementById('display-total').textContent = '0';
+                SUBJECTS.forEach(s => {
+                    document.getElementById(s.name).value = '';
+                    document.getElementById(`score-display-${s.name}`).classList.add('hidden');
+                });
+
+            } catch (error) {
+                console.error(error);
+                alert("傳送失敗，請檢查網路");
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('bg-indigo-400', 'scale-95');
+                btn.innerHTML = originalBtnContent;
+                lucide.createIcons();
+            }
+        });
+
+        // --- 渲染結果 ---
+        function renderResult(data, labels, aiAdvice) {
+            const emptyState = document.getElementById('emptyState');
+            const resultContent = document.getElementById('resultContent');
+            const clearBtn = document.getElementById('clearBtn');
+            
+            emptyState.classList.add('hidden');
+            resultContent.classList.remove('hidden');
+            clearBtn.classList.remove('hidden');
+
+            const timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+            let subjectsHtml = '';
+            SUBJECTS.forEach(s => {
+                const labelVal = labels[s.name];
+                const scoreVal = data[s.name];
+                const rightColor = getGradeColorStyle(labelVal, s.type);
+                const leftColor = getLabelColorStyle(labelVal, s.type);
+                
+                subjectsHtml += `
+                    <div class="flex rounded-lg overflow-hidden border border-slate-200 h-20 shadow-sm">
+                        <div class="w-1/2 flex items-center justify-center font-bold text-sm ${leftColor}">
+                            ${s.label}
+                        </div>
+                        <div class="w-1/2 flex flex-col items-center justify-center gap-0.5 ${rightColor}">
+                            <span class="text-xl font-bold leading-none">${labelVal}</span>
+                            <span class="text-sm font-bold opacity-70">${scoreVal}分</span>
+                        </div>
+                    </div>
+                `;
+            });
+
+            const html = `
+                <!-- 學生資訊卡片 -->
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-lg font-bold text-slate-800 flex gap-2">
+                            <span class="bg-slate-100 px-2 rounded">${data.clazz}</span>
+                            <span class="bg-slate-100 px-2 rounded">${data.num}</span>
+                            <span>${data.name}</span>
+                        </h3>
+                    </div>
+                    <div class="flex items-center justify-between bg-indigo-50 p-3 rounded-lg border border-indigo-100">
+                        <span class="text-sm text-indigo-800 font-bold">總積分</span>
+                        <span class="text-2xl font-bold text-indigo-600">
+                            ${data.total} <span class="text-xs text-slate-400 font-normal">/ 36</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 成績明細 -->
+                <div>
+                    <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1">
+                        <i data-lucide="hash" class="w-3 h-3"></i> 成績明細
+                    </h4>
+                    <div class="grid grid-cols-3 gap-2">
+                        ${subjectsHtml}
+                    </div>
+                </div>
+
+                <!-- AI 建議 -->
+                <div class="bg-white rounded-xl shadow-sm border border-indigo-100 overflow-hidden">
+                    <div class="p-3 bg-indigo-50 border-b border-indigo-100 flex items-center gap-2">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+                        <h4 class="text-sm font-bold text-indigo-800">AI 學習診斷</h4>
+                    </div>
+                    <div class="p-4">
+                        <div class="flex gap-3">
+                            <i data-lucide="message-square-quote" class="w-5 h-5 text-indigo-400 flex-shrink-0 mt-1"></i>
+                            <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap text-justify">${aiAdvice}</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="text-center pb-4">
+                    <p class="text-[10px] text-slate-400">分析時間：${timestamp}</p>
+                </div>
+            `;
+            
+            resultContent.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        // --- 其他按鈕 ---
+        document.getElementById('previewBtn').addEventListener('click', () => {
+            const formData = {
+                clazz: document.getElementById('clazz').value,
+                num: document.getElementById('num').value,
+                name: document.getElementById('name').value,
+                total: document.getElementById('total').value,
+                chinese: document.getElementById('chinese').value,
+                english: document.getElementById('english').value,
+                math: document.getElementById('math').value,
+                nature: document.getElementById('nature').value,
+                social: document.getElementById('social').value,
+                writing: document.getElementById('writing').value,
+            };
+
+            const params = new URLSearchParams();
+            Object.keys(FIELD_IDS).forEach(key => {
+                params.append(FIELD_IDS[key], formData[key]);
+            });
+            const viewFormUrl = `https://docs.google.com/forms/d/e/1FAIpQLScvIYkg9RPmDMpxNvhi4EDE5xIjJet9U2fkWsTtWfK4eGBB-g/viewform?usp=pp_url&${params.toString()}`;
+            window.open(viewFormUrl, '_blank');
+        });
+
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            document.getElementById('emptyState').classList.remove('hidden');
+            document.getElementById('resultContent').classList.add('hidden');
+            document.getElementById('clearBtn').classList.add('hidden');
+        });
+
+    </script>
+</body>
+</html>
